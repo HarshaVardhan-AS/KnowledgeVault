@@ -1,44 +1,43 @@
-from pypdf import PdfReader
-import pypdfium2 as pdfium
-from ocr import ocr_text
-from PIL import Image
 import os
+import pymupdf
+import pymupdf4llm
+from PIL import Image
+from ocr import ocr_text
 
-def extract_text(file_path : str):
+MIN_NATIVE_CHARS = 20
+
+
+def extract_text(file_path: str) -> str:
     fname = os.path.basename(file_path).lower()
-    text = ""
+
     if fname.endswith(".pdf"):
-        pdf = pdfium.PdfDocument(file_path)
-        try:
-            for i in range(len(pdf)):
-                page = pdf.get_page(i)
-                textpage = page.get_textpage()
-                extracted_text = textpage.get_text_range()
+        pages = []
+        with pymupdf.open(file_path) as doc:
+            md_pages = pymupdf4llm.to_markdown(doc, page_chunks=True)
 
-                if extracted_text and extracted_text.strip() != "":
-                    text += extracted_text + "\n\n"
+            for i, page_data in enumerate(md_pages):
+                md_text = (page_data.get("text") or "").strip()
+
+                if len(md_text) >= MIN_NATIVE_CHARS:
+                    pages.append(md_text)
                 else:
-                    image = page.render(scale=2).to_pil()
-                    ocr_result = ocr_text(image)
-                    if ocr_result:
-                        text += ocr_result + "\n\n"
+                    pix = doc[i].get_pixmap(matrix=pymupdf.Matrix(2, 2))
+                    ocr_result = ocr_text(pix.pil_image())
+                    if ocr_result and ocr_result.strip():
+                        pages.append(ocr_result.strip())
 
-                page.close()
-        finally:
-            pdf.close()
-
-        if not text or text.strip() == "":
+        text = "\n\n".join(pages)
+        if not text.strip():
             raise ValueError(f"No readable text extracted from {fname}")
         return text
 
     elif fname.endswith(".txt"):
-        with open(file_path, "r", encoding= "utf-8", errors= "ignore") as f:
-            text = f.read()
-        return text
-    elif fname.endswith((".jpg", ".jpeg", ".png", )):
+        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+            return f.read()
+
+    elif fname.endswith((".jpg", ".jpeg", ".png")):
         image = Image.open(file_path)
-        text = ocr_text(image)
-        return text
+        return ocr_text(image)
+
     else:
         raise ValueError(f"Unsupported file type: {fname}")
-

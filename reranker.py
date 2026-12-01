@@ -7,11 +7,15 @@ def rerank_chunks(query:str, chunks : list[str]):
     passages = [{"text": chunk} for chunk in chunks]
     rerank_request = RerankRequest(
         query=query,
-        passages=passages
+        passages=passages,
+
     )
     results = ranker.rerank(rerank_request)
-    return [result["text"] for result in results]
-
+    final_results = []
+    for result in results:
+        if result['score'] > 0.01:
+            final_results.append(result["text"])
+    return final_results
 # chunks = [
 #     "Paris is the capital of France.",
 #     "AI is the simulation of human intelligence.",
