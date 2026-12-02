@@ -87,10 +87,10 @@ def update_doc(doc: DocumentCreate, doc_id : int, db: Annotated[Session, Depends
         existing_doc.title = doc.title
         existing_doc.raw_text = doc.raw_text
         try:
-            delete_chunks(doc_id, current_user.id)
             chunks = chunk_text(doc.raw_text)
             embeddings = embed_chunks(chunks)
             sparse_embeddings = sparse_embed_text(chunks)
+            delete_chunks(doc_id, current_user.id)
             store_chunks(existing_doc.id, current_user.id, chunks, embeddings, sparse_embeddings)
         except Exception:
             db.rollback()

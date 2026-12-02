@@ -6,7 +6,8 @@ from reranker import rerank_chunks
 load_dotenv()
 client = QdrantClient(
     url=os.getenv("QDRANT_URL"),
-    api_key=os.getenv("QDRANT_API_KEY")
+    api_key=os.getenv("QDRANT_API_KEY"),
+    timeout=60
 )
 from embeddings import embed_text
 # client.create_payload_index(
@@ -40,14 +41,19 @@ def store_chunks(doc_id : int, user_id : int, chunks : list[str], embeddings : l
             }
         }
         points.append(point)
-
+    BATCH_SIZE = 50
     try:
-        client.upsert(
-            collection_name="knowledgevault",
-            points=points
-        )
+        for i in range(0, len(points), BATCH_SIZE):
+            client.upsert(
+                    collection_name="knowledgevault",
+                    points=points[i:i + BATCH_SIZE],
+                )
     except Exception as e:
-        raise e
+        try:
+            delete_chunks(doc_id, user_id)
+        except Exception as cleanup_error:
+            print(f"Error occurred while deleting chunks: {e}")
+        raise cleanup_error
 
 def search_chunks(query_embedding: list[float], query:str, user_id : int, sparse_query):
     sparse_query = models.SparseVector(
