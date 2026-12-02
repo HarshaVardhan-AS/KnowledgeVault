@@ -9,7 +9,7 @@ client = QdrantClient(
     api_key=os.getenv("QDRANT_API_KEY"),
     timeout=60
 )
-from embeddings import embed_text
+#from embeddings import embed_text
 # client.create_payload_index(
 #     collection_name="knowledgevault",
 #     field_name="document_id",
@@ -48,12 +48,12 @@ def store_chunks(doc_id : int, user_id : int, chunks : list[str], embeddings : l
                     collection_name="knowledgevault",
                     points=points[i:i + BATCH_SIZE],
                 )
-    except Exception as e:
+    except Exception:
         try:
             delete_chunks(doc_id, user_id)
         except Exception as cleanup_error:
-            print(f"Error occurred while deleting chunks: {e}")
-        raise cleanup_error
+                print(f"Cleanup failed: {cleanup_error}")
+        raise
 
 def search_chunks(query_embedding: list[float], query:str, user_id : int, sparse_query):
     sparse_query = models.SparseVector(
